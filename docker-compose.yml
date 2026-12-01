@@ -1,0 +1,49 @@
+services:
+  proxy:
+    image: nginx:alpine
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    networks:
+      - dmz_net
+      - internal_net
+    depends_on:
+      - app
+
+  sensor:
+    image: nicolaka/netshoot
+    network_mode: "service:proxy"
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    volumes:
+      - ./captures:/captures
+    command: sleep infinity
+    depends_on:
+      - proxy
+
+  app:
+    image: nginxdemos/hello
+    networks:
+      - internal_net
+
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_PASSWORD: labpassword
+    networks:
+      - internal_net
+
+networks:
+  dmz_net:
+    ipam:
+      config:
+        - subnet: 172.20.0.0/24
+  internal_net:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.21.0.0/24
